@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AICLab Vibe Coders Cafe</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; background: #1a1a2e; font-family: 'Segoe UI', sans-serif; }
+  canvas { display: block; }
+  #info {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.6); font-size: 13px; text-align: center;
+    pointer-events: none; z-index: 10;
+  }
+  #brand {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none;
+    text-align: center; padding: 24px 20px 18px;
+    background: linear-gradient(to bottom, rgba(10,10,30,0.9) 0%, rgba(10,10,30,0.6) 70%, transparent 100%);
+  }
+  #brand .tagline {
+    color: #00ffcc; font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    margin-bottom: 6px; opacity: 0.8;
+  }
+  #brand .headline {
+    color: #ffffff; font-size: 26px; font-weight: 700; letter-spacing: 1px;
+    line-height: 1.3; margin-bottom: 6px;
+    text-shadow: 0 0 20px rgba(0,255,204,0.3);
+  }
+  #brand .headline em {
+    font-style: normal; color: #00ffcc;
+  }
+  #brand .sub {
+    color: rgba(255,255,255,0.5); font-size: 13px; letter-spacing: 0.5px;
+  }
+  #footer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; pointer-events: none;
+    text-align: center; padding: 14px 20px 16px;
+    background: linear-gradient(to top, rgba(10,10,30,0.9) 0%, rgba(10,10,30,0.5) 70%, transparent 100%);
+  }
+  #footer .contact {
+    color: rgba(255,255,255,0.5); font-size: 12px; letter-spacing: 0.5px;
+  }
+  #footer .contact strong { color: #00ffcc; font-weight: 600; }
+  #footer .contact a { color: rgba(255,255,255,0.6); text-decoration: none; }
+  #controls {
+    position: fixed; top: 20px; right: 20px; z-index: 10;
+    background: rgba(20,20,40,0.85); border-radius: 12px; padding: 16px 20px;
+    backdrop-filter: blur(10px); border: 1px solid rgba(0,255,204,0.2);
+    min-width: 200px;
+  }
+  #controls label {
+    color: rgba(255,255,255,0.7); font-size: 12px; display: flex;
+    justify-content: space-between; align-items: center; margin-bottom: 8px;
+  }
+  #controls label span { color: #00ffcc; font-weight: bold; min-width: 36px; text-align: right; }
+  #controls input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.15); outline: none; margin-bottom: 12px;
+  }
+  #controls input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #00ffcc; cursor: pointer; box-shadow: 0 0 8px rgba(0,255,204,0.5);
+  }
+  #controls .title {
+    color: #00ffcc; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 12px; border-bottom: 1px solid rgba(0,255,204,0.2); padding-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+<div id="brand">
+  <div class="tagline">AICLab Presents</div>
+  <div class="headline">코드와 커피가 만나는 곳, <em>Vibe Coders Cafe</em></div>
+  <div class="sub">AI 시대의 개발자들이 모여 함께 만들고, 나누고, 성장하는 공간</div>
+</div>
+<div id="controls">
+  <div class="title">Lighting Controls</div>
+  <label>Brightness <span id="valBright">100%</span></label>
+  <input type="range" id="brightness" min="0" max="300" value="100">
+  <label>Neon Glow <span id="valNeon">100%</span></label>
+  <input type="range" id="neonGlow" min="0" max="200" value="100">
+  <label>Bloom <span id="valBloom">60%</span></label>
+  <input type="range" id="bloom" min="0" max="200" value="60">
+</div>
+<div id="footer">
+  <div class="contact">제작 및 문의 : <strong>AICLab</strong> 김진수소장 010-8921-9536 &nbsp;|&nbsp; <a href="mailto:info@aiclab2020.com">info@aiclab2020.com</a></div>
+</div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const width = window.innerWidth;
+const height = window.innerHeight;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.FogExp2(0x1a1a2e, 0.015);
+
+const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(width, height);
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.minDistance = 5;
+controls.maxDistance = 50;
+
+// === MATERIALS ===
+const concreteMat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a, roughness: 0.9 });
+const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, metalness: 0.8, roughness: 0.3 });
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x8B6914, roughness: 0.7 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x88ccff, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.1, transmission: 0.8 });
+const screenMat = new THREE.MeshStandardMaterial({ color: 0x1a1a2e, emissive: 0x2244aa, emissiveIntensity: 0.8 });
+const neonPurple = new THREE.MeshStandardMaterial({ color: 0xaa44ff, emissive: 0xaa44ff, emissiveIntensity: 2 });
+const neonCyan = new THREE.MeshStandardMaterial({ color: 0x00ffcc, emissive: 0x00ffcc, emissiveIntensity: 2 });
+const neonPink = new THREE.MeshStandardMaterial({ color: 0xff44aa, emissive: 0xff44aa, emissiveIntensity: 1.5 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: 0.5 });
+const chairMat = new THREE.MeshStandardMaterial({ color: 0x333344, roughness: 0.6 });
+const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x4a2c0a, roughness: 0.4 });
+const plantGreen = new THREE.MeshStandardMaterial({ color: 0x2d8a4e, roughness: 0.8 });
+const potMat = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.9 });
+const letterMat = new THREE.MeshStandardMaterial({ color: 0x00ffcc, emissive: 0x00ffcc, emissiveIntensity: 3 });
+
+// === FLOOR ===
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+for (let i = -20; i <= 20; i += 2) {
+  const lineGeo = new THREE.PlaneGeometry(0.02, 40);
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0x3a3a4a });
+  const line1 = new THREE.Mesh(lineGeo, lineMat);
+  line1.rotation.x = -Math.PI / 2;
+  line1.position.set(i, 0.01, 0);
+  scene.add(line1);
+  const line2 = line1.clone();
+  line2.rotation.z = Math.PI / 2;
+  line2.position.set(0, 0.01, i);
+  scene.add(line2);
+}
+
+// === BUILDING SHELL ===
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 8, 0.3), concreteMat);
+backWall.position.set(0, 4, -10);
+backWall.castShadow = true;
+scene.add(backWall);
+
+const sideWallL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 8, 20), concreteMat);
+sideWallL.position.set(-15, 4, 0);
+scene.add(sideWallL);
+const sideWallR = sideWallL.clone();
+sideWallR.position.set(15, 4, 0);
+scene.add(sideWallR);
+
+const frontTop = new THREE.Mesh(new THREE.BoxGeometry(30, 1.5, 0.3), concreteMat);
+frontTop.position.set(0, 7.25, 10);
+scene.add(frontTop);
+
+const frontLeft = new THREE.Mesh(new THREE.BoxGeometry(3, 8, 0.3), concreteMat);
+frontLeft.position.set(-13.5, 4, 10);
+scene.add(frontLeft);
+const frontRight = frontLeft.clone();
+frontRight.position.set(13.5, 4, 10);
+scene.add(frontRight);
+
+const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(24, 6.5, 0.05), glassMat);
+frontGlass.position.set(0, 3.25, 10);
+scene.add(frontGlass);
+
+for (let x = -8; x <= 8; x += 8) {
+  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.1, 6.5, 0.15), darkMetalMat);
+  divider.position.set(x, 3.25, 10);
+  scene.add(divider);
+}
+
+const ceiling = new THREE.Mesh(new THREE.BoxGeometry(30, 0.3, 20), concreteMat);
+ceiling.position.set(0, 8, 0);
+scene.add(ceiling);
+
+// === AICLab SIGN ===
+const signBack = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x111122 }));
+signBack.position.set(0, 7.8, 10.2);
+scene.add(signBack);
+
+const letterGroup = new THREE.Group();
+
+function createLetter(shapes, offsetX) {
+  const g = new THREE.Group();
+  shapes.forEach(s => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(s[2], s[3], 0.08), letterMat);
+    box.position.set(s[0], s[1], 0);
+    g.add(box);
+  });
+  g.position.x = offsetX;
+  return g;
+}
+
+letterGroup.add(createLetter([
+  [0, 0.3, 0.08, 0.7], [0.35, 0.3, 0.08, 0.7],
+  [0.175, 0.6, 0.35, 0.08],
+  [0.175, 0.3, 0.27, 0.08]
+], -3.8));
+
+letterGroup.add(createLetter([
+  [0.1, 0.3, 0.08, 0.7],
+  [0.1, 0.6, 0.25, 0.08],
+  [0.1, 0, 0.25, 0.08]
+], -3.0));
+
+letterGroup.add(createLetter([
+  [0, 0.3, 0.08, 0.7],
+  [0.175, 0.6, 0.35, 0.08],
+  [0.175, 0, 0.35, 0.08]
+], -2.4));
+
+letterGroup.add(createLetter([
+  [0, 0.3, 0.08, 0.7],
+  [0.15, 0, 0.3, 0.08]
+], -1.6));
+
+letterGroup.add(createLetter([
+  [0.3, 0.15, 0.08, 0.38],
+  [0.15, 0.3, 0.3, 0.08],
+  [0.15, 0, 0.3, 0.08],
+  [0, 0.15, 0.08, 0.22]
+], -0.9));
+
+letterGroup.add(createLetter([
+  [0, 0.3, 0.08, 0.7],
+  [0.15, 0.3, 0.22, 0.08],
+  [0.15, 0, 0.22, 0.08],
+  [0.26, 0.15, 0.08, 0.22]
+], -0.2));
+
+letterGroup.position.set(1.5, 7.35, 10.3);
+scene.add(letterGroup);
+
+const signGlow1 = new THREE.PointLight(0x00ffcc, 3, 8);
+signGlow1.position.set(0, 8, 11);
+scene.add(signGlow1);
+
+const subtitleGroup = new THREE.Group();
+const subMat = new THREE.MeshStandardMaterial({ color: 0xff44aa, emissive: 0xff44aa, emissiveIntensity: 2 });
+const dot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), subMat);
+for (let i = 0; i < 15; i++) {
+  const d = dot.clone();
+  d.position.set(-2 + i * 0.3, 0, 0);
+  subtitleGroup.add(d);
+}
+subtitleGroup.position.set(0, 6.7, 10.25);
+scene.add(subtitleGroup);
+
+// === WORK STATIONS ===
+function createWorkStation(x, z, rotation) {
+  const group = new THREE.Group();
+  const table = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.08, 1.2), woodMat);
+  table.position.y = 0.75;
+  table.castShadow = true;
+  group.add(table);
+
+  for (let lx = -1.5; lx <= 1.5; lx += 3) {
+    for (let lz = -0.4; lz <= 0.4; lz += 0.8) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.75, 0.06), darkMetalMat);
+      leg.position.set(lx, 0.375, lz);
+      group.add(leg);
+    }
+  }
+
+  for (let mx = -0.8; mx <= 0.8; mx += 1.6) {
+    const monitor = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.03), screenMat);
+    monitor.position.set(mx, 1.2, -0.15);
+    group.add(monitor);
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.35, 0.05), darkMetalMat);
+    stand.position.set(mx, 0.97, -0.15);
+    group.add(stand);
+    const screenGlow = new THREE.PointLight(0x4488ff, 0.3, 2);
+    screenGlow.position.set(mx, 1.2, 0.2);
+    group.add(screenGlow);
+  }
+
+  for (let lx = -1.2; lx <= 1.2; lx += 0.8) {
+    const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.02, 0.25), darkMetalMat);
+    laptopBase.position.set(lx, 0.8, 0.25);
+    group.add(laptopBase);
+    const laptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.01), screenMat);
+    laptopScreen.position.set(lx, 0.93, 0.12);
+    laptopScreen.rotation.x = -0.2;
+    group.add(laptopScreen);
+  }
+
+  for (let cx = -1.2; cx <= 1.2; cx += 0.8) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.05, 0.4), chairMat);
+    seat.position.set(cx, 0.45, 0.8);
+    group.add(seat);
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.05), chairMat);
+    backrest.position.set(cx, 0.7, 1.0);
+    group.add(backrest);
+    for (let clx = -0.15; clx <= 0.15; clx += 0.3) {
+      const cleg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.45), darkMetalMat);
+      cleg.position.set(cx + clx, 0.225, 0.8);
+      group.add(cleg);
+    }
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.08, 8), whiteMat);
+    cup.position.set(-1 + i * 1, 0.83, 0.4);
+    group.add(cup);
+    const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.01, 8), coffeeMat);
+    coffee.position.set(-1 + i * 1, 0.87, 0.4);
+    group.add(coffee);
+  }
+
+  group.rotation.y = rotation || 0;
+  group.position.set(x, 0, z);
+  return group;
+}
+
+scene.add(createWorkStation(-5, -2, 0));
+scene.add(createWorkStation(5, -2, 0));
+scene.add(createWorkStation(0, -6, 0));
+
+function createStandingDesk(x, z) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.6), woodMat);
+  top.position.y = 1.1;
+  g.add(top);
+  const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.06), darkMetalMat);
+  leg1.position.set(-0.5, 0.55, 0);
+  g.add(leg1);
+  const leg2 = leg1.clone();
+  leg2.position.x = 0.5;
+  g.add(leg2);
+  const mon = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.02), screenMat);
+  mon.position.set(0, 1.55, -0.1);
+  g.add(mon);
+  const mstand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.35), darkMetalMat);
+  mstand.position.set(0, 1.33, -0.1);
+  g.add(mstand);
+  g.position.set(x, 0, z);
+  return g;
+}
+
+scene.add(createStandingDesk(-12, -3));
+scene.add(createStandingDesk(-12, -6));
+scene.add(createStandingDesk(12, -3));
+scene.add(createStandingDesk(12, -6));
+
+// === COFFEE BAR ===
+const barCounter = new THREE.Mesh(new THREE.BoxGeometry(8, 1.1, 0.8), new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.6 }));
+barCounter.position.set(0, 0.55, -8.5);
+barCounter.castShadow = true;
+scene.add(barCounter);
+
+const barTop = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.06, 1.0), new THREE.MeshStandardMaterial({ color: 0x222233, metalness: 0.5, roughness: 0.3 }));
+barTop.position.set(0, 1.13, -8.5);
+scene.add(barTop);
+
+const espresso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.4), darkMetalMat);
+espresso.position.set(-2, 1.4, -8.5);
+scene.add(espresso);
+const espressoTop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.35), new THREE.MeshStandardMaterial({ color: 0xcc3333, metalness: 0.6 }));
+espressoTop.position.set(-2, 1.7, -8.5);
+scene.add(espressoTop);
+
+const menuBoard = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.1), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+menuBoard.position.set(0, 6, -9.8);
+scene.add(menuBoard);
+const menuGlow = new THREE.PointLight(0xffaa44, 0.5, 4);
+menuGlow.position.set(0, 6.5, -9);
+scene.add(menuGlow);
+
+for (let i = -3; i <= 3; i += 1.2) {
+  const stoolSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.06, 12), chairMat);
+  stoolSeat.position.set(i, 0.85, -7.8);
+  scene.add(stoolSeat);
+  const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.85, 8), darkMetalMat);
+  stoolLeg.position.set(i, 0.42, -7.8);
+  scene.add(stoolLeg);
+}
+
+// === DECORATIVE ===
+for (let x = -10; x <= 10; x += 5) {
+  for (let z = -7; z <= 5; z += 6) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 1.5), darkMetalMat);
+    wire.position.set(x, 7.25, z);
+    scene.add(wire);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.25, 8, 1, true), darkMetalMat);
+    shade.position.set(x, 6.4, z);
+    scene.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffdd88, emissiveIntensity: 1 }));
+    bulb.position.set(x, 6.35, z);
+    scene.add(bulb);
+    const pLight = new THREE.PointLight(0xffdd88, 0.4, 6);
+    pLight.position.set(x, 6.3, z);
+    pLight.castShadow = true;
+    scene.add(pLight);
+  }
+}
+
+const neonStrip1 = new THREE.Mesh(new THREE.BoxGeometry(25, 0.05, 0.05), neonPurple);
+neonStrip1.position.set(0, 3, -9.8);
+scene.add(neonStrip1);
+const neonStrip2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 18), neonCyan);
+neonStrip2.position.set(-14.8, 5, 0);
+scene.add(neonStrip2);
+const neonStrip3 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 18), neonPink);
+neonStrip3.position.set(14.8, 5, 0);
+scene.add(neonStrip3);
+
+function createPlant(x, z, scale) {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.15 * scale, 0.3 * scale, 8), potMat);
+  pot.position.y = 0.15 * scale;
+  g.add(pot);
+  for (let i = 0; i < 5; i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.15 * scale, 6, 6), plantGreen);
+    leaf.position.set(Math.cos(i * 1.2) * 0.1, 0.35 * scale + i * 0.05, Math.sin(i * 1.2) * 0.1);
+    leaf.scale.set(1, 0.6, 1);
+    g.add(leaf);
+  }
+  g.position.set(x, 0, z);
+  return g;
+}
+
+scene.add(createPlant(-14, 8, 2));
+scene.add(createPlant(14, 8, 2));
+scene.add(createPlant(-14, -8, 1.5));
+scene.add(createPlant(14, -8, 1.5));
+scene.add(createPlant(-7, -9, 1));
+scene.add(createPlant(7, -9, 1));
+
+for (let y = 1; y <= 5; y += 1.2) {
+  const board = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 2.5), woodMat);
+  board.position.set(-14.7, y, -5);
+  scene.add(board);
+  for (let b = 0; b < 6; b++) {
+    const bookColor = [0x4444aa, 0xaa4444, 0x44aa44, 0xaaaa44, 0xaa44aa, 0x44aaaa][b];
+    const book = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3 + Math.random() * 0.2, 0.2), new THREE.MeshStandardMaterial({ color: bookColor }));
+    book.position.set(-14.6, y + 0.2, -6 + b * 0.4);
+    scene.add(book);
+  }
+}
+
+const whiteboard = new THREE.Mesh(new THREE.BoxGeometry(3, 1.8, 0.08), whiteMat);
+whiteboard.position.set(8, 4.5, -9.8);
+scene.add(whiteboard);
+const wbFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2, 0.05), darkMetalMat);
+wbFrame.position.set(8, 4.5, -9.85);
+scene.add(wbFrame);
+
+const sofa = new THREE.Mesh(new THREE.BoxGeometry(3, 0.4, 0.8), new THREE.MeshStandardMaterial({ color: 0x3a2a5a, roughness: 0.8 }));
+sofa.position.set(-8, 0.4, 5);
+scene.add(sofa);
+const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(3, 0.5, 0.15), new THREE.MeshStandardMaterial({ color: 0x3a2a5a, roughness: 0.8 }));
+sofaBack.position.set(-8, 0.7, 4.6);
+scene.add(sofaBack);
+const cTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.6), woodMat);
+cTable.position.set(-8, 0.4, 6.2);
+scene.add(cTable);
+const cTableLeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.4), darkMetalMat);
+cTableLeg1.position.set(-8.4, 0.2, 6.2);
+scene.add(cTableLeg1);
+const cTableLeg2 = cTableLeg1.clone();
+cTableLeg2.position.x = -7.6;
+scene.add(cTableLeg2);
+
+// === LIGHTING ===
+const ambientLight = new THREE.AmbientLight(0x222244, 0.5);
+scene.add(ambientLight);
+const mainLight = new THREE.DirectionalLight(0xffffff, 0.3);
+mainLight.position.set(5, 10, 8);
+mainLight.castShadow = true;
+scene.add(mainLight);
+const purpleSpot = new THREE.PointLight(0x8844ff, 1, 15);
+purpleSpot.position.set(-10, 6, -5);
+scene.add(purpleSpot);
+const cyanSpot = new THREE.PointLight(0x00ccff, 1, 15);
+cyanSpot.position.set(10, 6, -5);
+scene.add(cyanSpot);
+const warmSpot = new THREE.PointLight(0xff8844, 0.5, 10);
+warmSpot.position.set(0, 6, 5);
+scene.add(warmSpot);
+
+// Base intensities for brightness control
+const baseLights = [
+  { light: ambientLight, base: 0.5 },
+  { light: mainLight, base: 0.3 },
+  { light: purpleSpot, base: 1 },
+  { light: cyanSpot, base: 1 },
+  { light: warmSpot, base: 0.5 },
+  { light: signGlow1, base: 3 },
+  { light: menuGlow, base: 0.5 },
+];
+
+// Slider controls
+const brightnessSlider = document.getElementById('brightness');
+const neonSlider = document.getElementById('neonGlow');
+const bloomSlider = document.getElementById('bloom');
+
+let brightnessFactor = 1;
+let neonFactor = 1;
+
+brightnessSlider.addEventListener('input', (e) => {
+  brightnessFactor = e.target.value / 100;
+  document.getElementById('valBright').textContent = e.target.value + '%';
+  baseLights.forEach(({ light, base }) => { light.intensity = base * brightnessFactor; });
+});
+neonSlider.addEventListener('input', (e) => {
+  neonFactor = e.target.value / 100;
+  document.getElementById('valNeon').textContent = e.target.value + '%';
+});
+bloomSlider.addEventListener('input', (e) => {
+  const val = e.target.value / 100;
+  document.getElementById('valBloom').textContent = e.target.value + '%';
+  bloomPass.strength = val;
+});
+
+// Bloom
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.6, 0.4, 0.85);
+composer.addPass(bloomPass);
+
+camera.position.set(18, 12, 22);
+controls.target.set(0, 3, 0);
+controls.update();
+
+// Resize
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let time = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  time += 0.01;
+  signGlow1.intensity = (3 + Math.sin(time * 2) * 0.5) * brightnessFactor;
+  letterMat.emissiveIntensity = (3 + Math.sin(time * 3) * 0.3) * neonFactor;
+  neonPurple.emissiveIntensity = 2 * neonFactor;
+  neonCyan.emissiveIntensity = 2 * neonFactor;
+  neonPink.emissiveIntensity = 1.5 * neonFactor;
+  subMat.emissiveIntensity = 2 * neonFactor;
+  screenMat.emissiveIntensity = 0.8 * neonFactor;
+  controls.update();
+  composer.render();
+}
+animate();
+</script>
+</body>
+</html>

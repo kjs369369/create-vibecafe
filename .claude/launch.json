@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Landing Page (상세페이지)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/kjs36/AppData/Roaming/npm/node_modules/serve/build/main.js", "docs/lecture-plan", "--no-clipboard"],
+      "port": 3000,
+      "autoPort": true
+    },
+    {
+      "name": "Full Docs Server (전체 문서)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/kjs36/AppData/Roaming/npm/node_modules/serve/build/main.js", "docs", "--no-clipboard"],
+      "port": 3001,
+      "autoPort": true
+    }
+  ]
+}
